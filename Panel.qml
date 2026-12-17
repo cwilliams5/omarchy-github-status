@@ -182,29 +182,32 @@ Panel {
     if (svc && typeof svc.refresh === "function") svc.refresh()
   }
 
-  // Replaces the base Panel's own open/close/show/hide/toggle handler
-  // (manageIpc: false above) so `version()` can share the same IPC target.
-  IpcHandler {
-    target: root.ipcTarget
-    // A copy another plugin hosts (cwilliams5's fork): the top bar's copy
-    // has the IPC target; a second handler for it would only warn.
-    enabled: !(bar && typeof bar.hostedBy === "string" && bar.hostedBy !== "")
+  // Replaces the base Panel's open/close/show/hide/toggle handler (manageIpc:
+  // false above) so `version()` shares the IPC target; a copy another plugin
+  // hosts (bar.hostedBy, cwilliams5's fork) makes none: the top bar's has it.
+  Loader {
+    active: !!root.bar && !(typeof root.bar.hostedBy === "string" && root.bar.hostedBy !== "")
+    sourceComponent: Component {
+      IpcHandler {
+        target: root.ipcTarget
 
-    function open(): void { root.open() }
-    function close(): void { root.close() }
-    function show(): void { root.open() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
+        function open(): void { root.open() }
+        function close(): void { root.close() }
+        function show(): void { root.open() }
+        function hide(): void { root.close() }
+        function toggle(): void { root.toggle() }
 
-    // omarchy-shell halmylyseas.github-status version -> JSON verification
-    // surface: which gh binary is in use, and whether it's a tested major.
-    function version(): string {
-      var s = root.svc
-      return JSON.stringify({
-        ghPath: s ? s.ghPath : "",
-        ghVersion: s ? s.ghVersion : "",
-        ghVersionSupported: s ? s.ghVersionSupported : null
-      })
+        // omarchy-shell halmylyseas.github-status version -> JSON verification
+        // surface: which gh binary is in use, and whether it's a tested major.
+        function version(): string {
+          var s = root.svc
+          return JSON.stringify({
+            ghPath: s ? s.ghPath : "",
+            ghVersion: s ? s.ghVersion : "",
+            ghVersionSupported: s ? s.ghVersionSupported : null
+          })
+        }
+      }
     }
   }
 
