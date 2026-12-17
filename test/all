@@ -67,3 +67,8 @@ else
   echo "test/all: FAILURES ABOVE"
 fi
 exit $overall
+
+echo
+echo "== test/hosted.test.sh (cwilliams5's fork: shown by another plugin, sealed) =="
+bash "$SCRIPT_DIR/hosted.test.sh"
+if [[ $? -ne 0 ]]; then overall=1; fi

@@ -8,6 +8,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
+import "Registry.js" as Registry
 
 Panel {
   id: root
@@ -24,7 +25,7 @@ Panel {
   readonly property var barIdentity: hostWidget || root
 
   readonly property var shell: bar && bar.shell ? bar.shell : null
-  readonly property var svc: shell ? shell.serviceFor("halmylyseas.github-status") : null
+  readonly property var svc: (shell ? shell.serviceFor("halmylyseas.github-status") : null) || Registry.current()
 
   // UI-probe-only: a plain forward reference to the rendered content
   // Column, otherwise unreachable across files -- see test/probe/ui-probe.qml.
@@ -369,13 +370,26 @@ Panel {
               }
             }
             trailingControl: Component {
-              Button {
-                iconText: "↻"
-                iconSpinning: !!svc && svc.busy === true
-                tooltipText: "Refresh"
-                foreground: root.foreground
-                fontFamily: root.fontFamily
-                onClicked: root.refreshNow()
+              Row {
+                spacing: Style.space(4)
+                // The top-bar icon (cwilliams5's fork): hidden only while
+                // another plugin shows GitHub Status (Trill's side bar).
+                Button {
+                  visible: !!svc && (svc.canHideIcon === true || svc.topBarIcon === false)
+                  iconText: svc && svc.topBarIcon === false ? "\uF06E" : "\uF070"
+                  tooltipText: svc && svc.topBarIcon === false ? "Show the top-bar icon" : "Hide the top-bar icon (Trill's side bar shows GitHub Status)"
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
+                  onClicked: if (svc) svc.setTopBarIcon(svc.topBarIcon === false)
+                }
+                Button {
+                  iconText: "↻"
+                  iconSpinning: !!svc && svc.busy === true
+                  tooltipText: "Refresh"
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
+                  onClicked: root.refreshNow()
+                }
               }
             }
           }

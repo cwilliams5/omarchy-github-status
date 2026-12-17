@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Model.js" as Model
+import "Registry.js" as Registry
 
 Item {
   id: root
@@ -134,10 +135,15 @@ Item {
   // shell.updateEntryInline REPLACES the whole entry -- merge onto the
   // current one first. A scoped host blocks on a fresh shell.json read
   // before merging, so a write landing after the last reload is never lost.
-  function setIssuesFilter(mode) {
-    var next = validIssuesFilter(mode)
+  function setIssuesFilter(mode) { return setEntrySetting("issuesFilter", validIssuesFilter(mode)) }
+
+  // The top-bar icon (cwilliams5's fork, for Trill): off hides it, only while
+  // another plugin hosts a copy (canHideIcon); the same careful write.
+  function setTopBarIcon(on) { return setEntrySetting("topBarIcon", on === true) }
+
+  function setEntrySetting(key, next) {
     if (!shell || typeof shell.updateEntryInline !== "function") {
-      log("setIssuesFilter: shell.updateEntryInline unavailable -- cannot persist")
+      log("setEntrySetting: shell.updateEntryInline unavailable -- cannot persist")
       return false
     }
     if (root.scopedHost) {
@@ -149,20 +155,20 @@ Item {
       var text = freshSettingsFile.text()
       var fresh = Model.ownEntryFromConfigText(text, "halmylyseas.github-status", 1048576)
       if (fresh.error !== "") {
-        log("setIssuesFilter: fresh config read failed (" + fresh.error + ") -- refusing to write")
+        log("setEntrySetting: fresh config read failed (" + fresh.error + ") -- refusing to write")
         return false
       }
       root.loadScopedSettings(text)
-      shell.updateEntryInline("halmylyseas.github-status", Model.mergedSettings(fresh.entry, "issuesFilter", next))
-      log("issuesFilter set to " + next)
+      shell.updateEntryInline("halmylyseas.github-status", Model.mergedSettings(fresh.entry, key, next))
+      log(key + " set to " + next)
       return true
     }
     if (root.settingsEntry === null) {
-      log("setIssuesFilter: no valid settings entry loaded -- refusing to write")
+      log("setEntrySetting: no valid settings entry loaded -- refusing to write")
       return false
     }
-    shell.updateEntryInline("halmylyseas.github-status", Model.mergedSettings(root.settingsEntry, "issuesFilter", next))
-    log("issuesFilter set to " + next)
+    shell.updateEntryInline("halmylyseas.github-status", Model.mergedSettings(root.settingsEntry, key, next))
+    log(key + " set to " + next)
     return true
   }
 
@@ -178,6 +184,31 @@ Item {
 
   property var _scopedEntry: null
   property string _scopedError: ""
+
+  // ---- shown by another plugin (cwilliams5's fork, for Trill's side bar)
+  // Trill reaches this service through Registry.js and reads only these.
+  readonly property int apiVersion: 1
+  readonly property bool owner: Registry.claim(root)
+  Component.onDestruction: Registry.release(root)
+  // What needs you, by kind, read-only (the reader picks which add up).
+  readonly property var attention: ({
+    unread: unreadCount,
+    reviewRequests: reviewRequestsTotal,
+    openPRs: openPRsTotal,
+    issues: myIssuesTotal,
+    ciFailing: (openPRs || []).filter(function (p) { return p && p.ciState === "failure" }).length
+  })
+  // Copies another plugin hosts (bar.hostedBy): while one is live the icon may
+  // hide (invisible, still on the bar). Hidden stays hidden 10 s after start
+  // or after the last goes (a reload); past that it shows again.
+  property int hostedCopies: 0
+  function hostedCopy(on) { hostedCopies = Math.max(0, hostedCopies + (on ? 1 : -1)) }
+  property bool hostedRecently: true
+  Timer { id: hostedGrace; interval: 10000; running: true; onTriggered: root.hostedRecently = root.hostedCopies > 0 }
+  onHostedCopiesChanged: { if (hostedCopies > 0) { hostedRecently = true; hostedGrace.stop() } else hostedGrace.restart() }
+  readonly property bool canHideIcon: hostedCopies > 0
+  readonly property bool topBarIcon: !settingsEntry || settingsEntry.topBarIcon !== false
+  readonly property bool iconShown: topBarIcon || !hostedRecently
 
   readonly property var settingsEntry:
     scopedHost ? _scopedEntry : findEntry(shell ? shell.shellConfig : null, "halmylyseas.github-status")

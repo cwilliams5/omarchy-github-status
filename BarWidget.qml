@@ -6,13 +6,35 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
+import "Registry.js" as Registry
 
 BarWidget {
   id: root
   moduleName: "halmylyseas.github-status"
 
   readonly property var shell: bar && bar.shell ? bar.shell : null
-  readonly property var svc: shell ? shell.serviceFor("halmylyseas.github-status") : null
+  // On another plugin's bar (cwilliams5's fork, for Trill's side bar) the
+  // shell gives no service of ours: the working copy is in Registry.js.
+  readonly property var svc: (shell ? shell.serviceFor("halmylyseas.github-status") : null) || Registry.current()
+  // Hosted by another plugin: its bar object says hostedBy. Such a copy
+  // tells the service it's there (the top-bar icon may hide meanwhile).
+  readonly property bool hosted: !!bar && typeof bar.hostedBy === "string" && bar.hostedBy !== ""
+  property var countedWith: null
+  function countHosted() {
+    var s = hosted && svc && typeof svc.hostedCopy === "function" ? svc : null
+    if (countedWith === s) return
+    if (countedWith) { try { countedWith.hostedCopy(false) } catch (e) {} }
+    countedWith = s
+    if (s) s.hostedCopy(true)
+  }
+  onSvcChanged: countHosted()
+  onHostedChanged: countHosted()
+  Component.onCompleted: countHosted()
+  Component.onDestruction: { if (countedWith) { try { countedWith.hostedCopy(false) } catch (e) {} } }
+  // The top-bar icon, switched off (only while a hosted copy shows GitHub
+  // Status): invisible and no size, still on the bar, so the plugin runs.
+  readonly property bool shownOnBar: hosted || !svc || svc.iconShown !== false
+  visible: shownOnBar
 
   readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
 
@@ -83,8 +105,8 @@ BarWidget {
   function toggle() { if (panelLoader.item) panelLoader.item.toggle() }
   function closeForPopoutSwitch() { if (panelLoader.item) panelLoader.item.closeForPopoutSwitch() }
 
-  implicitWidth: vertical ? barSize : Style.bar.statusSlot
-  implicitHeight: vertical ? Style.bar.statusSlot : barSize
+  implicitWidth: !shownOnBar ? 0 : vertical ? barSize : Style.bar.statusSlot
+  implicitHeight: !shownOnBar ? 0 : vertical ? Style.bar.statusSlot : barSize
 
   onBarChanged: injectPanel()
   onSettingsChanged: injectPanel()
