@@ -1,35 +1,6 @@
-# Sourceable helpers for a sealed test (omarchy-plugin skill, testing.md,
-# "Sealing a test"): a private D-Bus that starts nothing, for an offscreen
-# harness with no nested desktop, and the checks a suite runs on its own
-# seals. Copy this file and ../nested-bus.conf into the project's tests/.
-#
-#   source "$here/sealed.sh"
-#   sealed_bus_start "$here/nested-bus.conf" || exit 1   # SEALED_BUS, SEALED_BUS_PID
-#   trap '...; kill "$qs_pid" 2>/dev/null; sealed_bus_stop' EXIT
-#   env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME \
-#     DBUS_SESSION_BUS_ADDRESS="$SEALED_BUS" HOME="$home" \
-#     XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
-#     XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache" \
-#     QT_QPA_PLATFORM=offscreen qs -p "$cfg" > "$log" 2>&1 &
-#   qs_pid=$!
-#   ipc() { qs ipc -p "$cfg" --any-display call -- "$@"; }
-#   ...
-#   check "the test's Quickshell is sealed" "" "$(sealed_problems "$qs_pid" "$home" "$SEALED_BUS")"
-#
-# sealed_problems prints one line per broken seal and nothing when all hold,
-# so a suite's check compares it with "". Pass "" as the bus for an `env -i`
-# harness with its own XDG_RUNTIME_DIR and no bus at all.
-#
-# Tested 2026-12-03 on Omarchy 4.5 / Quickshell 0.3 (isolation check clean):
-# an offscreen Quickshell runs on this bus, and `qs ipc` still reaches it
-# (its IPC is a socket under $XDG_RUNTIME_DIR/quickshell, not D-Bus). Two
-# traps found doing it:
-# - Unset QT_QPA_PLATFORMTHEME: a desktop's may be gtk3, which starts GTK even
-#   offscreen; with no display GTK exits ("cannot open display"), and with
-#   the real WAYLAND_DISPLAY it connects to the real compositor.
-# - `qs ipc` matches instances by display: with WAYLAND_DISPLAY unset in the
-#   test's Quickshell, call it with --any-display (the -p path still scopes
-#   it to the test's own instance).
+# Sourceable helpers for a sealed test: a private D-Bus that starts nothing,
+# a scratch HOME and XDG folders, no real display, and checks that a running
+# process is sealed (cwilliams5's fork; from his plugins' tests, MIT).
 
 # The session bus the test was started on: what "the real bus" means below.
 SEALED_REAL_BUS=${SEALED_REAL_BUS:-${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}}
@@ -56,10 +27,9 @@ sealed_bus_stop() {
   SEALED_BUS_PID=''
 }
 
-# sealed_activatable ADDR: the names the bus at ADDR could start, on one
-# line. A sealed bus answers exactly: string "org.freedesktop.DBus".
-# Activates nothing. A call that fails prints FAILED (a pipe with
-# `|| echo FAILED` at its end would print nothing: the || sees only grep).
+# sealed_activatable ADDR: the names the bus at ADDR could start, one line; a
+# sealed bus answers exactly: string "org.freedesktop.DBus". Activates nothing;
+# a failed call prints FAILED (`|| echo FAILED` after a pipe would see only grep).
 sealed_activatable() {
   local r
   r=$(timeout 5 dbus-send --bus="$1" --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListActivatableNames 2>/dev/null) || { echo FAILED; return; }

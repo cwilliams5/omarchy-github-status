@@ -1,9 +1,7 @@
 #!/bin/bash
-# cwilliams5's fork: another plugin (Trill's side bar) shows GitHub Status.
-# The real Service.qml and BarWidget.qml, offscreen and sealed (a private bus
-# that starts nothing, a scratch HOME; a stand-in gh that fails, so nothing
-# reaches GitHub or a token): the Registry, a hosted copy, the icon's rules.
-#   bash test/hosted.test.sh
+# cwilliams5's fork: another plugin (Trill's side bar) shows GitHub Status. The real
+# Service and BarWidget, offscreen and sealed (private bus, scratch HOME, a stand-in
+# gh that fails: nothing reaches GitHub). Run: bash test/hosted.test.sh
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/test/sealed.sh"

@@ -186,6 +186,9 @@ Panel {
   // (manageIpc: false above) so `version()` can share the same IPC target.
   IpcHandler {
     target: root.ipcTarget
+    // A copy another plugin hosts (cwilliams5's fork): the top bar's copy
+    // has the IPC target; a second handler for it would only warn.
+    enabled: !(bar && typeof bar.hostedBy === "string" && bar.hostedBy !== "")
 
     function open(): void { root.open() }
     function close(): void { root.close() }

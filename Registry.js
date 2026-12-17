@@ -1,12 +1,7 @@
 .pragma library
-// One GitHub Status service per shell does the work (the shell's copy).
-// Another plugin showing GitHub Status (Trill's side bar, cwilliams5's
-// fork) can't reach it through Omarchy (a plugin gets only its own
-// service): it finds it here. A .pragma library module is shared by every
-// QML file in the engine that imports it, and survives a plugin reload, so
-// the owner is checked for life before reuse. Watchers are told when the
-// working copy changes (a reload makes a new one); one that throws is
-// dropped. (Pattern from Overherd's Registry.js, MIT.)
+// The shell's GitHub Status service, for another plugin that shows it (Trill's
+// side bar; Omarchy gives a plugin only its own): a .pragma library module is
+// shared engine-wide. Watchers hear of a new copy (a reload). Overherd's pattern.
 var owner = null
 var watchers = []
 
